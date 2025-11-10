@@ -1,0 +1,236 @@
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_BUSES 5
+#define MAX_USERS 10
+#define MAX_SEATS 40
+
+struct Bus {
+    int busNumber;
+    char busName[50];
+    int totalSeats;
+    int availableSeats;
+    float fare;
+};
+
+struct User {
+    char username[50];
+    char password[50];
+};
+
+struct Bus buses[MAX_BUSES];
+struct User users[MAX_USERS];
+int busBookings[MAX_BUSES][MAX_SEATS]; // Tracks bookings by route index (not used in this minimal version)
+int user_count = 3;
+
+// Always show these "common" 5 buses for all routes
+const char *bus_names[MAX_BUSES] = {
+    "Red Express", "Green Star", "Blue Arrow", "Yellow Line", "Silver Tour"
+};
+const float bus_fares[MAX_BUSES] = {350.0, 250.0, 450.0, 400.0, 300.0};
+
+// For demo, each bus's available seats are independent per route, so reset on new booking
+
+void initializeBuses();
+void initializeUsers();
+void signUp();
+int login(char *currentUser);
+void forgetPassword();
+void bookTicket();
+void cancelTicket();
+void displayBuses();
+
+int main() {
+    int loggedIn = 0, choice;
+    char currentUser[50];
+
+    initializeBuses();
+    initializeUsers();
+
+    printf("\n=== Online Bus Reservation System ===\n");
+
+    do {
+        printf("\n1. Sign Up\n2. Sign In\n3. Forget Password\n4. Exit\nChoose option: ");
+        scanf("%d", &choice);
+
+        if (choice == 1) {
+            signUp();
+        } else if (choice == 2) {
+            loggedIn = login(currentUser);
+            if (loggedIn) break;
+            printf("Login failed! Try again.\n");
+        } else if (choice == 3) {
+            forgetPassword();
+        } else if (choice == 4) {
+            printf("Exiting! Goodbye.\n");
+            return 0;
+        } else {
+            printf("Invalid option!\n");
+        }
+    } while (!loggedIn);
+
+    do {
+        printf("\n--- Menu ---\n");
+        printf("1. Book Ticket\n2. Cancel Ticket\n3. Check Bus Status\n4. Exit\nEnter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1: bookTicket(); break;
+            case 2: cancelTicket(); break;
+            case 3: displayBuses(); break;
+            case 4: printf("Thank you for using the system!\n"); break;
+            default: printf("Invalid choice. Try again.\n");
+        }
+    } while (choice != 4);
+
+    return 0;
+}
+
+void initializeBuses() {
+    for (int i = 0; i < MAX_BUSES; i++) {
+        buses[i].busNumber = i + 1;
+        strcpy(buses[i].busName, bus_names[i]);
+        buses[i].totalSeats = MAX_SEATS;
+        buses[i].availableSeats = MAX_SEATS;
+        buses[i].fare = bus_fares[i];
+    }
+}
+
+void initializeUsers() {
+    strcpy(users[0].username, "alice");
+    strcpy(users[0].password, "1234");
+    strcpy(users[1].username, "bob");
+    strcpy(users[1].password, "admin");
+    strcpy(users[2].username, "test");
+    strcpy(users[2].password, "test");
+}
+
+void signUp() {
+    if (user_count >= MAX_USERS) {
+        printf("User limit reached! Cannot sign up new users.\n");
+        return;
+    }
+    char uname[50], pass[50];
+    printf("Enter a username for sign up: ");
+    scanf("%s", uname);
+
+    for (int i = 0; i < user_count; i++) {
+        if (strcmp(uname, users[i].username) == 0) {
+            printf("Username already exists. Choose another.\n");
+            return;
+        }
+    }
+    printf("Enter a password: ");
+    scanf("%s", pass);
+
+    strcpy(users[user_count].username, uname);
+    strcpy(users[user_count].password, pass);
+    user_count++;
+    printf("Sign up successful! You can now sign in.\n");
+}
+
+int login(char *currentUser) {
+    char uname[50], pass[50];
+    printf("Username: ");
+    scanf("%s", uname);
+    printf("Password: ");
+    scanf("%s", pass);
+
+    for (int i = 0; i < user_count; i++) {
+        if (strcmp(uname, users[i].username) == 0 && strcmp(pass, users[i].password) == 0) {
+            strcpy(currentUser, uname);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void forgetPassword() {
+    char uname[50];
+    int found = 0;
+    printf("Enter your username to search for your password: ");
+    scanf("%s", uname);
+    for (int i = 0; i < user_count; i++) {
+        if (strcmp(uname, users[i].username) == 0) {
+            printf("Your password is: %s\n", users[i].password);
+            found = 1;
+        }
+    }
+    if (!found)
+        printf("Username not found!\n");
+}
+
+// Common buses for every requested route!
+void bookTicket() {
+    char src[50], dest[50];
+    int i, busNo, seats;
+    printf("\nEnter Source: ");
+    scanf("%s", src);
+    printf("Enter Destination: ");
+    scanf("%s", dest);
+
+    printf("\nAvailable Buses for your route '%s' to '%s':\n", src, dest);
+    printf("%-7s %-15s %-9s %-15s\n", "BusNo", "Bus Name", "Fare", "AvailableSeats");
+    for (i = 0; i < MAX_BUSES; i++) {
+        printf("%-7d %-15s %-9.2f %-15d\n",
+               buses[i].busNumber,
+               buses[i].busName,
+               buses[i].fare,
+               buses[i].availableSeats);
+    }
+
+    printf("\nEnter Bus Number to Book Ticket: ");
+    scanf("%d", &busNo);
+    for (i = 0; i < MAX_BUSES; i++) {
+        if (buses[i].busNumber == busNo) {
+            printf("Available seats: %d\n", buses[i].availableSeats);
+            printf("Enter number of seats to book: ");
+            scanf("%d", &seats);
+            if (seats <= 0) {
+                printf("Invalid number of seats.\n");
+                return;
+            }
+            if (seats <= buses[i].availableSeats) {
+                buses[i].availableSeats -= seats;
+                printf("%d seat(s) booked successfully on '%s' from '%s' to '%s'! Total fare: %.2f\n",
+                       seats, buses[i].busName, src, dest, buses[i].fare * seats);
+            } else {
+                printf("Not enough seats available.\n");
+            }
+            return;
+        }
+    }
+    printf("Invalid bus number.\n");
+}
+
+void cancelTicket() {
+    int busNo, seats, i;
+    printf("\nEnter Bus Number to Cancel Ticket: ");
+    scanf("%d", &busNo);
+    for (i = 0; i < MAX_BUSES; i++) {
+        if (buses[i].busNumber == busNo) {
+            printf("Enter number of seats to cancel: ");
+            scanf("%d", &seats);
+            if (seats <= 0 || buses[i].availableSeats + seats > buses[i].totalSeats) {
+                printf("Invalid seat number!\n");
+            } else {
+                buses[i].availableSeats += seats;
+                printf("%d seat(s) cancelled on '%s'.\n", seats, buses[i].busName);
+            }
+            return;
+        }
+    }
+    printf("Invalid bus number.\n");
+}
+
+void displayBuses() {
+    int i;
+    printf("\n%-7s %-15s %-9s %-15s\n", "BusNo", "Bus Name", "Fare", "AvailableSeats");
+    for (i = 0; i < MAX_BUSES; i++) {
+        printf("%-7d %-15s %-9.2f %-15d\n",
+               buses[i].busNumber,
+               buses[i].busName,
+               buses[i].fare,
+               buses[i].availableSeats);
+    }
+}
